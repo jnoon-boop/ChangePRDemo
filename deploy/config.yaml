@@ -6,10 +6,11 @@ service:
 upstream:
   host: sharepoint.internal.example.com
   # Max concurrent connections to the SharePoint backend.
-  # Too low under load -> the gateway returns HTTP 503 (Service Unavailable).
-  max_connections: 50
+  # Raised from 50 -> 200 (CHG-0042): pool exhaustion under load was
+  # causing the gateway to return HTTP 503 (Service Unavailable).
+  max_connections: 200
   connect_timeout_seconds: 5
-  read_timeout_seconds: 15
+  read_timeout_seconds: 30
 
 retry:
   max_attempts: 2
