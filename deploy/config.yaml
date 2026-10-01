@@ -1,0 +1,20 @@
+# SharePoint Document Gateway — service configuration
+service:
+  name: sharepoint-document-gateway
+  environment: production
+
+upstream:
+  host: sharepoint.internal.example.com
+  # Max concurrent connections to the SharePoint backend.
+  # Too low under load -> the gateway returns HTTP 503 (Service Unavailable).
+  max_connections: 50
+  connect_timeout_seconds: 5
+  read_timeout_seconds: 15
+
+retry:
+  max_attempts: 2
+  backoff_seconds: 1
+
+health_check:
+  path: /healthz
+  interval_seconds: 10
