@@ -17,8 +17,8 @@ This repo is the deployable artifact the Change Request governs — a stand-in *
 ## The scenario
 A Change Request governs a config fix to the SharePoint Document Gateway (connection-pool / timeout values in `deploy/config.yaml`). We ship it through Git without ever leaving the CR.
 
-**CR status spine:** Planning → Implementing → Ready for Review → Reviewed → Approved → Ready for Deployment → Closed.
-**Pipeline card spine:** `Planned → PR Raised → Reviewed → Approved → Merged`.
+**Pipeline card spine (verified against the build):** `Not Linked → Planned → PR Raised → Reviewed → Approved → Merged`.
+**CR status:** the CR moves `Planning → Implementing → … → Closed` alongside the card (exact picklist labels are org-specific; the card drives the beats).
 
 ---
 
@@ -38,7 +38,7 @@ Open the **Repository** dropdown — it lists the repos the `GitHub_API` token c
 Select the feature branch holding the fix (e.g. `change/CHG-XXXX-…`); the **Branch** picker populates from that repo's branches. Target is `main`.
 
 ### 5. Raise the PR
-From the card, **Raise pull request**. `GitHubPRService` opens a real PR on GitHub (branch → `main`) showing the diff on `deploy/config.yaml`. Card advances `Planned ✓ → PR Raised`; CR moves to **Ready for Review**. Open the PR in GitHub to show it's a genuine PR, not a mock.
+From the card, **Raise pull request** (`GitHubPRService.createPullRequest`). A real PR opens on GitHub (branch → `main`) showing the diff on `deploy/config.yaml`. Card advances `Planned ✓ → PR Raised`. Open the PR in GitHub to show it's a genuine PR, not a mock.
 
 ### 6. Review
 Show the PR's conversation / files-changed in GitHub — the standard git review surface, untouched. As the PR is reviewed/approved, the card tracks the **real** PR state and auto-advances `Reviewed → Approved`.
