@@ -1,0 +1,51 @@
+# Link-or-create a Salesforce Change when a pull request is opened.
+# Copy to .github/workflows/ in the target repo. Needs three repo secrets:
+#   SF_INSTANCE_URL, SF_CLIENT_ID, SF_CLIENT_SECRET   (values live only in GitHub secrets)
+name: change-link-or-create
+on:
+  pull_request:
+    types: [opened, reopened]
+
+jobs:
+  link-or-create:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get Salesforce token (client credentials)
+        id: auth
+        env:
+          SF_INSTANCE_URL: ${{ secrets.SF_INSTANCE_URL }}
+          SF_CLIENT_ID: ${{ secrets.SF_CLIENT_ID }}
+          SF_CLIENT_SECRET: ${{ secrets.SF_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          token=$(curl -sS --fail-with-body -X POST "$SF_INSTANCE_URL/services/oauth2/token" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "client_id=$SF_CLIENT_ID" \
+            --data-urlencode "client_secret=$SF_CLIENT_SECRET" | jq -r .access_token)
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+
+      - name: Call the CR Git PR Opened flow
+        env:
+          SF_INSTANCE_URL: ${{ secrets.SF_INSTANCE_URL }}
+          TOKEN: ${{ steps.auth.outputs.token }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          set -euo pipefail
+          body=$(jq -n \
+            --arg t "$PR_TITLE" --arg b "$PR_BODY" --arg h "$HEAD_BRANCH" --arg base "$BASE_BRANCH" \
+            --argjson n "$PR_NUMBER" --arg u "$PR_URL" --arg o "$REPO_OWNER" --arg r "$REPO_NAME" \
+            '{inputs:[{prTitle:$t,prBody:$b,headBranch:$h,baseBranch:$base,prNumber:$n,prUrl:$u,repoOwner:$o,repoName:$r}]}')
+          res=$(curl -sS --fail-with-body -X POST \
+            "$SF_INSTANCE_URL/services/data/v68.0/actions/custom/flow/CR_Git_PR_Opened" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$body")
+          echo "$res" | jq '.[0].outputValues | {outcome, crNumber}'
+          outcome=$(echo "$res" | jq -r '.[0].outputValues.outcome')
+          case "$outcome" in Linked|Created|AlreadyLinked) ;; *) echo "Flow outcome: $outcome"; exit 1;; esac
