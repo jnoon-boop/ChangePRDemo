@@ -18,10 +18,15 @@ jobs:
           SF_CLIENT_SECRET: ${{ secrets.SF_CLIENT_SECRET }}
         run: |
           set -euo pipefail
-          token=$(curl -sS --fail-with-body -X POST "$SF_INSTANCE_URL/services/oauth2/token" \
+          resp=$(curl -sS -X POST "$SF_INSTANCE_URL/services/oauth2/token" \
             --data-urlencode "grant_type=client_credentials" \
             --data-urlencode "client_id=$SF_CLIENT_ID" \
-            --data-urlencode "client_secret=$SF_CLIENT_SECRET" | jq -r .access_token)
+            --data-urlencode "client_secret=$SF_CLIENT_SECRET")
+          token=$(echo "$resp" | jq -r '.access_token // empty')
+          if [ -z "$token" ]; then
+            echo "Token request failed: $(echo "$resp" | jq -r '[.error, .error_description] | join(": ")')"
+            exit 1
+          fi
           echo "::add-mask::$token"
           echo "token=$token" >> "$GITHUB_OUTPUT"
 
