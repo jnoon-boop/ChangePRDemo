@@ -1,0 +1,1 @@
+Synthetic test change 2 for the PR-opened integration.
